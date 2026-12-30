@@ -119,10 +119,13 @@ class Part:
     url: str
 
 
-def words(text: str) -> list[str]:
+def words(text: str, *, include_compounds: bool = True) -> list[str]:
+    camel = ([w.lower() for w in re.findall(r"[a-zA-Z0-9]+", text)
+              if re.search(r"[a-z][A-Z]", w)] if include_compounds else [])
+    camel = [w for w in camel if w not in STOP_WORDS and len(w) > 1]
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)  # OrgExplorer -> Org Explorer
     found = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP_WORDS and len(w) > 1]
-    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found]
+    return camel + [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found]
 
 
 def clean(markdown: str) -> str:
@@ -186,7 +189,7 @@ class Docs:
         self.lengths = [sum(c.values()) for c in self.counts]
         self.average = sum(self.lengths) / len(self.lengths) if self.parts else 1
         self.seen_in = Counter(w for c in self.counts for w in c)
-        self.names = {p.repo: words(p.repo) for p in self.parts}
+        self.names = {p.repo: words(p.repo, include_compounds=False) for p in self.parts}
 
     def find(self, question: str, max_chars: int = 7000) -> list[Part]:
         """The parts that best match a question (BM25), preferring a repository it names."""
